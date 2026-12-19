@@ -148,7 +148,11 @@ export class SoundQuiz{
     const say=k=>{$('feedback').textContent=g.say(k)}
     const {item,take}=pick,key='snd-'+item.id+'-'+take[0]
     this.current=pick;this.clip=this.cache.get(key)
-    this.seek.disabled=true;this.seek.value='0';this.pos=from>=.999?0:from
+    // Disabling a focused range drops keyboard focus, even if it is
+    // re-enabled synchronously while seeking within an already loaded clip.
+    this.seek.disabled=!this.clip
+    this.pos=from>=.999?0:from
+    this.seek.value=String(Math.round(this.pos*1000))
     this.paint(this.pos)
     if(a.muted||!a.volume||!a.work){say('enable');return}
     a.unlock()

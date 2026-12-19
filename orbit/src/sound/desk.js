@@ -193,9 +193,11 @@ export class Desk{
   // The display clock reads the same sample counter as both stems. No
   // accumulation of per-frame error, even on a slower display.
   prepareRate(rate){
+    if(this.pending&&this.pending.rate===rate)return this.pending.ready
+    // Returning to normal speed or a cached rate also supersedes the job.
+    // A late decode must never evict the buffers that are playing now.
+    this.pending?.cancel();this.pending=null
     if(!this.ctx||!this.raw||rate===1||this.cache?.rate===rate)return
-    if(this.pending?.rate===rate)return this.pending.ready
-    this.pending?.cancel()
     try{
       const job=this.pending=adaptation(this,rate)
       job.ready=job.ready.then(pack=>{
@@ -210,7 +212,10 @@ export class Desk{
         this.cache={buffers,rate,method:job.method}
         if(this.leader?.rate===rate)this.startPair(this.leader,true)
         else if(this.rolling?.rate===rate)this.rolling.switched=true
-      }).catch(e=>console.warn('Audio buffer',e.message))
+      }).catch(e=>{
+        if(this.pending===job)this.pending=null
+        console.warn('Audio buffer',e.message)
+      })
       return job.ready
     }catch(e){console.warn('Slow motion audio',e.message)}
   }

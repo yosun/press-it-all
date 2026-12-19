@@ -91,9 +91,9 @@ inline void findFaces(const Cells& grid,const vector<Tri>& tri,const Point* p,Op
     contacts.clear();
     F sr=conf.pitch*conf.margin,pad=.23f*conf.pitch,reach=sr+pad;
     F skin=min(.531f,.21f*conf.pitch);
-    for(auto t:tri){
-        auto [a,b,c,side]=t;
-        if(side>1&&!open)continue;
+    for(const auto& t:tri){
+        if(t.side>1&&!open)continue;
+        const int a=t.a,b=t.b,c=t.c;
         V r=p[a].x,s=p[b].x,q=p[c].x,e=s-r,f=q-r;
         F l=dot(e,e),m=dot(e,f),o=dot(f,f);
         V normal=unit(cross(e,f));

@@ -5,7 +5,7 @@ import {resolve, basename} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {gzipSync, gunzipSync} from 'node:zlib'
 import db from '../assets/manifest.json' with {type:'json'}
-import {decodePacket} from '../orbit/src/codecs.js'
+import {decodePacket, tableInfo} from '../orbit/src/codecs.js'
 import {getAsset} from './assets.mjs'
 import {losslessPacket} from './encode.mjs'
 
@@ -21,18 +21,7 @@ export async function readRaw(key) {
 }
 
 export function header(raw) {
-  const n = raw.readUInt32LE(0)
-  if (n > raw.byteLength-4) throw Error('Truncated header')
-  const {meta,tables} = JSON.parse(raw.toString('utf8',4,4+n))
-  const start = Math.ceil((4+n)/4)*4
-  const widths = {u1:1,i2:2,u2:2,i4:4,u4:4,f4:4}
-  for (const [field,t] of Object.entries(tables)) {
-    const bytes = widths[t.dtype]
-    if (!Number.isInteger(bytes) || !Number.isSafeInteger(t.offset) || t.offset<0 || t.offset%bytes ||
-        !Number.isSafeInteger(t.length) || t.length<0 || start+t.offset+bytes*t.length > raw.byteLength) {
-      throw Error('Invalid table: ' + field)
-    }
-  }
+  const {meta,tables,base:start} = tableInfo(raw)
   return {meta,tables,start}
 }
 

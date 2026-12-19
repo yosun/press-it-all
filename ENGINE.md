@@ -32,14 +32,26 @@ See [native build instructions](docs/authoring.md#native-code-and-other-material
 
 ## Check a change
 
-With the [Node dependencies installed](orbit/PLAYER.md#develop-and-self-host), run
+With the [Node dependencies installed](orbit/PLAYER.md#develop-and-self-host), run the starter checks from the repository root. These use the bundled can and require no other scene downloads. The browser test needs Chromium with WebGL 2.
 
 ```sh
 npm test
-npx playwright-core install chromium
+python3 tests/tools_release.py
+npx playwright-core install chromium --no-shell
 npm run smoke
-npm run build
-npm run smoke -- --all
 ```
 
-The unit tests cover the catalog, archive transforms, can trajectory, WASM imports, localization and chunk requests. The first browser test checks the included can on desktop and mobile layouts. The last command loads all 41 setups from `dist/` and checks the WebGL context.
+The Node tests cover the catalog, archive transforms, input handling, download integrity, audio cancellation, localization and local server. The Python test checks release failure recovery. The browser test covers desktop and mobile layouts, keyboard and touch input, quiz focus, a failed setup switch during the return stroke, retry and startup recovery.
+
+For the full catalog, build once using the [asset cache or a local mirror](orbit/PLAYER.md#develop-and-self-host). The first online build downloads about 1 GB.
+
+```sh
+npm run build
+npm run check:archives
+npm run smoke -- --all
+npm run smoke -- --frames
+```
+
+The archive check reads `dist/data/` through the player loader and exercises all 41 strokes, their companions and audio. Add `-- --audio` to `npm run check:archives` to decode all 123 slow-motion tracks with FFmpeg and compare their channel calibration samples. The `--all` browser pass loads every setup from the production build. The separate `--frames` pass uses development hooks to inspect six poses per setup and check GPU texture counts across spring changes.
+
+For authoring changes, run `python -O tests/authoring.py` in the [coin environment](docs/authoring.md#1-bake-the-two-strokes). To package a build, start with a fresh `dist/`, run `npm run build`, then `python3 tools/release.py`. The packager rejects extra files, missing files and data with a wrong digest before replacing the previous ZIP.

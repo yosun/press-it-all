@@ -28,7 +28,7 @@ export function controls(game,{holdToPress=false}={}){
   function stop(){
     clearTimeout(timer)
     if(action==='ram')s.finishLever()
-    if(action==='hold'||keyHold)s.releaseControl()
+    if(action==='hold'||keyHold||s.mode==='hold')s.releaseControl()
     for(const [id,p] of points)if(p.target.hasPointerCapture(id))p.target.releasePointerCapture(id)
     space='';keyHold=false
     points.clear();motion('');w.dolly.pin()
@@ -40,6 +40,24 @@ export function controls(game,{holdToPress=false}={}){
   }
   function zoom(factor){
     w.pose.zoom=clamp(w.pose.zoom*factor,.55,4.8)
+  }
+  function cameraKey(e){
+    const dx=Number(e.code==='KeyD')-Number(e.code==='KeyA')
+    const dy=Number(e.code==='KeyW')-Number(e.code==='KeyS')
+    if(dx||dy){
+      if(e.shiftKey){
+        const step=canvas.clientWidth*.035
+        pan(-dx*step,dy*step)
+      }else{
+        w.pose.yaw+=dx*Math.PI/36
+        w.pose.tilt=clamp(w.pose.tilt+dy*Math.PI/36,-.32,1.39)
+      }
+    }else if(e.key==='+'||e.key==='=')zoom(1.1)
+    else if(e.key==='-')zoom(1/1.1)
+    else return false
+    w.dolly.pin()
+    game.moved()
+    return true
   }
   function dragDie(pt,y){
     const dy=y-pt.by
@@ -160,8 +178,12 @@ export function controls(game,{holdToPress=false}={}){
     for(const event of ['pointerup','pointercancel','lostpointercapture'])surface.addEventListener(event,end)
     surface.addEventListener('contextmenu',e=>e.preventDefault())
     surface.addEventListener('click',e=>{
-      // Keyboard and assistive activation lack a corresponding pointer-up.
-      if(e.detail===0&&!game.blocked&&!points.size&&!space)game.tap()
+      // A switch or screen reader can activate a button without sending
+      // down/up events. Allow a second activation to pause that stroke.
+      if(e.detail!==0||e.pointerType||game.blocked||points.size||space)return
+      if(!holdToPress||game.readyForNext)game.tap()
+      else if(s.mode==='hold')s.releaseControl()
+      else if(!game.running){game.wake();game.hold()}
     })
   }
   canvas.addEventListener('wheel',e=>{
@@ -172,10 +194,12 @@ export function controls(game,{holdToPress=false}={}){
     game.moved()
   },{passive:false})
   document.addEventListener('keydown',e=>{
-    if(game.blocked||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return
+    if(game.blocked||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return
+    if(e.target.isContentEditable||e.target.matches('input,textarea,select'))return
     if(e.code==='Escape'&&game.clean){game.toggleClean();return}
-    if(e.target.matches('input,button')&&!(holdToPress&&e.target===tap)&&['Space','Enter'].includes(e.code))return
-    if(holdToPress&&['Space','Enter','KeyP'].includes(e.code)){
+    if(e.target.matches('button')&&!(holdToPress&&e.target===tap)&&['Space','Enter','NumpadEnter'].includes(e.code))return
+    if(holdToPress&&!points.size&&cameraKey(e)){e.preventDefault();return}
+    if(holdToPress&&['Space','Enter','NumpadEnter','KeyP'].includes(e.code)){
       e.preventDefault()
       if(space||points.size||e.repeat)return
       if(game.readyForNext){game.tap();return}

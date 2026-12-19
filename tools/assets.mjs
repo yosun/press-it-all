@@ -10,6 +10,7 @@ import db from '../assets/manifest.json' with {type: 'json'}
 const source = 'https://pressitall.pages.dev/data/'
 const cache = '.cache/data'
 const pending = new Map()
+class InvalidAsset extends Error {}
 export const chunks = new Map(Object.entries(db.files).map(([path, info]) => {
   if (!/^data\/[a-z0-9-]+\.\d+\.[a-f0-9]{12}\.bin$/.test(path) ||
       !Number.isSafeInteger(info.size) || info.size < 1 || info.size > 12 * 1024 ** 2 ||
@@ -23,13 +24,18 @@ export function verify(file, bytes) {
   const meta = chunks.get(file)
   if (!meta || bytes.length !== meta.size ||
       createHash('sha256').update(bytes).digest('hex') !== meta.sha256) {
-    throw Error('Asset verification failed: ' + file)
+    throw new InvalidAsset('Asset verification failed: ' + file)
   }
 }
 
 async function download(file) {
   const response = await fetch(source + file, {signal: AbortSignal.timeout(90_000), redirect: 'error'})
-  if (!response.ok || !response.body) throw Error(file + ' returned HTTP ' + response.status)
+  if (!response.ok || !response.body) {
+    await response.body?.cancel()
+    const err = Error(file + ' returned HTTP ' + response.status)
+    err.status = response.status
+    throw err
+  }
   const payload = Buffer.alloc(chunks.get(file).size)
   let offset = 0
   for await (const part of response.body) {
@@ -50,6 +56,12 @@ async function locate(file) {
       verify(file, await readFile(path))
       return path
     } catch (e) {
+      // Replace a damaged cache entry only after a new download verifies.
+      // Never modify or silently bypass the starter files or an offline mirror.
+      if (e instanceof InvalidAsset && !mirror && root === cache) {
+        console.warn('Refetching corrupt cached asset:', file)
+        continue
+      }
       if (e.code !== 'ENOENT') throw e
     }
   }
@@ -62,7 +74,7 @@ async function locate(file) {
     try {
       bytes = await download(file)
     } catch (err) {
-      if (i === 3) throw err
+      if (i === 3 || (err.status >= 400 && err.status < 500 && ![408,425,429].includes(err.status))) throw err
       console.warn('Retrying',file,err.message)
       await sleep(1000 * (2 ** i))
       continue
@@ -84,15 +96,24 @@ export function getAsset(file) {
 
 export async function allAssets(consume = async () => {}) {
   const todo = chunks.keys()
-  let count = 0
+  let count = 0, stopped = false
   async function worker() {
     for (const file of todo) {
+      if (stopped) return
       const path = await getAsset(file)
+      if (stopped) return
       await consume(file, path)
       count++
       if (count % 20 === 0 || count === chunks.size) console.log('Verified',count,'of',chunks.size,'chunks')
     }
   }
-  await Promise.all(Array.from({length:4},worker))
+  const workers = Array.from({length:4},worker)
+  try {
+    await Promise.all(workers)
+  } catch (err) {
+    stopped = true
+    await Promise.allSettled(workers)
+    throw err
+  }
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await allAssets()

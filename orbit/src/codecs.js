@@ -1,17 +1,47 @@
-// Undo the optional per-archive transform after gzip decompression.
-export function tableInfo(buf){
-  const n=new DataView(buf).getUint32(0,true)
-  return {base:(n+7)&~3,tables:JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,n))).tables}
+export const typed={i2:Int16Array,u2:Uint16Array,i4:Int32Array,u4:Uint32Array,u1:Uint8Array,f4:Float32Array}
+
+// Browser downloads use ArrayBuffer. The authoring tool can also pass a
+// Buffer slice, whose header need not start at offset zero in its backing store.
+export function tableInfo(buf,codec){
+  if(buf.byteLength<4)throw Error('Truncated archive header')
+  const view=new DataView(buf.buffer??buf,buf.byteOffset,buf.byteLength)
+  const n=view.getUint32(0,true)
+  const base=Math.ceil((n+4)/4)*4
+  if(base>buf.byteLength)throw Error('Truncated archive header')
+  const {meta,tables}=JSON.parse(new TextDecoder().decode(new Uint8Array(view.buffer,view.byteOffset+4,n)))
+  if(!tables||typeof tables!=='object'||Array.isArray(tables))throw Error('Missing archive tables')
+  for(const [key,t] of Object.entries(tables)){
+    const width=t&&typeof t.dtype==='string'&&Object.hasOwn(typed,t.dtype)&&typed[t.dtype].BYTES_PER_ELEMENT
+    if(!width||['key','meta','tables','__proto__'].includes(key)||
+       !Number.isSafeInteger(t.offset)||t.offset<0||t.offset%width||!Number.isSafeInteger(t.length)||t.length<0||
+       (t.stride!==undefined&&(!Number.isSafeInteger(t.stride)||t.stride<=0||t.length%t.stride!==0)))
+      throw Error('Invalid table: '+key)
+    // Renderers use the recorded dimensions for row indexing. Verify the
+    // whole shape, even when a shorter view would still fit in the packet.
+    if(t.shape!==undefined){
+      if(!Array.isArray(t.shape)||t.shape.some(n=>!Number.isSafeInteger(n)||n<0)||
+         t.shape.reduce((size,n)=>size*n,1)!==t.length||
+         (t.stride!==undefined&&(!t.shape.length||t.stride!==t.shape.slice(1).reduce((size,n)=>size*n,1))))
+        throw Error('Invalid table: '+key)
+    }
+    // Packed light fields have one occupancy bit per sample, then the nonzero values.
+    const size=codec==='mask'&&key==='blocked'?Math.ceil(t.length/8):t.length*width
+    if(base+t.offset+size>buf.byteLength)throw Error('Invalid table: '+key)
+  }
+  return {base,meta,tables}
 }
+// Undo the optional per-archive transform after gzip decompression.
 export function decodePacket(buf,codec){
   if(codec==='studio')return decodeStudio(buf)
-  const {base,tables}=tableInfo(buf)
+  if(codec!=='mask'&&codec!=='shell'&&codec!=='audio')throw Error('Unknown archive codec')
+  const {base,tables}=tableInfo(buf,codec)
   if(codec==='mask'){
+    if(tables.blocked?.dtype!=='u1')throw Error('Corrupt light field')
     const {offset,length}=tables.blocked
     const pos=base+offset,bytes=new Uint8Array(buf)
+    let cursor=pos+Math.ceil(length/8)
     const out=new Uint8Array(pos+length)
     out.set(bytes.subarray(0,pos))
-    let cursor=pos+Math.ceil(length/8)
     for(let j=0;j<length;j++){
       if(bytes[pos+(j>>3)]&(1<<(j&7)))out[pos+j]=bytes[cursor++]
     }
@@ -19,8 +49,10 @@ export function decodePacket(buf,codec){
     return out.buffer
   }
   const mesh=codec==='shell'
+  if(mesh&&(tables.shell?.dtype!=='i2'||!tables.shell.stride||tables.shell.stride%4))throw Error('Invalid shell dimensions')
   const start=mesh?base+tables.shell.offset:base
   const n=(buf.byteLength-start)/2
+  if(!Number.isInteger(n)||(mesh&&tables.shell.length!==n))throw Error('Invalid packet size')
   const p=new Uint8Array(buf,start)
   const out=new Int16Array(n)
   if(mesh){
@@ -43,7 +75,9 @@ export function decodePacket(buf,codec){
   return buf
 }
 
-export function decodeStudio(arrayBuffer){
+// Keep the browser path binary. Only the authoring tools need a JSON file
+// with base64 strings for the original bit-for-bit round trip.
+export function studioFiles(arrayBuffer){
   const src=new Uint8Array(arrayBuffer)
   const headerAt=4+new DataView(src.buffer).getUint32(0,true)
   const [w,h,length,images]=JSON.parse(new TextDecoder().decode(src.subarray(4,headerAt)))
@@ -93,6 +127,19 @@ export function decodeStudio(arrayBuffer){
       }
     }
   }
+  const assets={shop:hdr.slice(0,put)}
+  let pos=offset+4*n
+  for(const [key,size] of images){
+    if(typeof key!=='string'||key==='__proto__'||Object.hasOwn(assets,key)||
+       !Number.isInteger(size)||size<1||pos+size>src.length)throw Error('Invalid studio image')
+    assets[key]=src.subarray(pos,pos+size)
+    pos+=size
+  }
+  if(pos!==src.length)throw Error('Invalid studio size')
+  return assets
+}
+
+export function decodeStudio(arrayBuffer){
   function base64(bytes){
     if(bytes.toBase64)return bytes.toBase64()
     const parts=[]
@@ -100,13 +147,7 @@ export function decodeStudio(arrayBuffer){
       parts.push(btoa(String.fromCharCode(...bytes.subarray(i,i+24576))))
     return parts.join('')
   }
-  const assets={shop:base64(hdr.subarray(0,put))}
-  let pos=offset+4*n
-  for(const [key,size] of images){
-    if(!Number.isInteger(size)||size<1||pos+size>src.length)throw Error('Invalid studio image')
-    assets[key]=base64(src.subarray(pos,pos+size))
-    pos+=size
-  }
-  if(pos!==src.length)throw Error('Invalid studio size')
+  const assets=studioFiles(arrayBuffer)
+  for(const key of Object.keys(assets))assets[key]=base64(assets[key])
   return new TextEncoder().encode(JSON.stringify(assets)).buffer
 }

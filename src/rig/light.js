@@ -1,24 +1,21 @@
 import {T, v3, clamp, lerp, smooth, TAU, PI, sin, cos} from '../core.js';
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
-import assets from '../../orbit/src/environment.js';
-export function bytes(name) {
-  const raw=atob(assets[name]),out=new Uint8Array(raw.length);
-  for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
-  return out;
-}
-export async function resources(){
+export async function resources(assets){
   const maps={};
   await Promise.all(Object.keys(assets).filter(n=>!['shop','samples','font','icons','contactSheet'].includes(n)).map(async name=>{
     const image=new Image();
-    image.src='data:image/webp;base64,'+assets[name];
-    await image.decode();
+    const url=URL.createObjectURL(new Blob([assets[name]],{type:'image/webp'}));
+    try{
+      image.src=url;
+      await image.decode();
+    }finally{URL.revokeObjectURL(url)}
     const t=new T.Texture(image);
     t.colorSpace=name.endsWith('P')||name.endsWith('Normal')?T.NoColorSpace:T.SRGBColorSpace;
     t.anisotropy=8;t.wrapS=t.wrapT=T.RepeatWrapping;
     t.needsUpdate=true;
     maps[name]=t;
   }));
-  const hdr=new HDRLoader().parse(bytes('shop').buffer);
+  const hdr=new HDRLoader().parse(assets.shop.buffer);
   const t=new T.DataTexture(hdr.data,hdr.width,hdr.height,T.RGBAFormat,hdr.type);
   t.colorSpace=T.LinearSRGBColorSpace;
   t.flipY=true;

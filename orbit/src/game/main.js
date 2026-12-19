@@ -1,10 +1,9 @@
-import assets from '../environment.js'
 import {makers} from '../cast.js'
 import {specimens,catalog} from '../catalog.js'
 import {Workshop} from '../studio/workshop.js'
 import {Desk} from '../sound/desk.js'
 import {Stroke} from '../press.js'
-import {read,readArchive,observeLoading,stopLoading} from '../source.js'
+import {read,readStudio,observeLoading,stopLoading} from '../source.js'
 import {clamp} from '../../../src/core.js'
 import {icon} from './icons.js'
 import {controls} from './input.js'
@@ -19,9 +18,12 @@ function progress(pct){
   completed=pct
   $('track').firstElementChild.style.width=pct+'%'}
 function showGame(){
+  const recovering=$('trouble').contains(document.activeElement)
+  $('stage').inert=false
+  if(recovering)$('image').focus({preventScroll:true})
+  $('trouble').hidden=true
   $('boot').classList.add('ready')
   $('boot').setAttribute('aria-hidden','true')
-  $('stage').inert=false
   body.dataset.state='play'
   delete body.dataset.failed
 }
@@ -33,6 +35,7 @@ function waitFor(item){
   $('trouble').hidden=true
   document.querySelector('.brand').hidden=false
   body.dataset.state='loading'
+  delete body.dataset.failed
   label($('bootNote'),item||game.say('caption'))
   completed=0;progress(4)
 }
@@ -50,15 +53,22 @@ function failure(error,restore=null){
   $('trouble').hidden=false
   label($('failure'),game.say(gl?'unsupported':'failure'))
   label($('reason'),game.say(fileMismatch?'website':gl?'missing':'error'))
-  $('keep').hidden=!restore
-  $('keep').onclick=restore
+  const starter=!game.scene&&!gl&&!fileMismatch&&game.initialKey&&game.initialKey!==keys[0]
+  const keep=$('keep')
+  keep.hidden=!restore&&!starter
+  keep.dataset.t=starter?'starter':'keep'
+  label(keep,game.say(keep.dataset.t))
+  keep.onclick=starter?()=>{
+    // Start in a fresh document so an unfinished initial load cannot
+    // install a second workshop or duplicate input listeners.
+    const url=new URL(location.href)
+    const [item,take]=keys[0].split('-')
+    url.searchParams.set('item',item)
+    url.searchParams.set('take',take)
+    location.replace(url)
+  }:restore
   $('retry').onclick=()=>restore?game.load(...game.pending):location.reload()
   $('retry').focus()
-}
-async function loadShop(){
-  if(assets.shop)return
-  const bytes=await readArchive('studio')
-  Object.assign(assets,JSON.parse(new TextDecoder().decode(bytes)))
 }
 
 class Game{
@@ -78,11 +88,12 @@ class Game{
     const item=catalog.get(query.get('item'))||catalog.get(remembered)
     const take=item.takes.find(t=>t[0]===Number(query.get('take')??(query.has('item')?0:seed)))||item.takes[0]
     const key=keyOf(item,take)
+    this.initialKey=key
     observeLoading(key,true,f=>progress(5+82*f))
     let pct=8
     const ready=n=>v=>{progress(pct+=n);return v}
     const [w,power,data,sound]=await Promise.all([
-      loadShop().then(ready(18)).then(()=>Workshop.create(canvas)).then(ready(16)),
+      readStudio().then(ready(18)).then(files=>Workshop.create(canvas,files)).then(ready(16)),
       read('hydraulic').then(ready(6)),read(key).then(ready(30)),read('snd-'+key).then(ready(14))
     ])
     this.w=w
@@ -108,6 +119,7 @@ class Game{
     window.addEventListener('pagehide',()=>{this.stopControls();this.audio.stop(true);this.audio.room(false)})
     canvas.addEventListener('webglcontextlost',e=>{
       e.preventDefault()
+      this.contextLost=true
       this.stopControls();this.lock=true;this.audio.stop(true);this.audio.room(false)
       if(this.menu.sheet.open)this.close(false)
       failure(new Error('WebGL context lost'))
@@ -124,11 +136,13 @@ class Game{
     if(this.s?.data)this.audio.prepareRate(this.s.speed)
     if(this.clean)this.keepVisible()
   }
-  async load(item,take){
+  async load(item,take,resumeMode=this.resumeMode||this.s.mode){
     if(!item)return
     if(this.menu.sheet.open)this.close(false)
     this.stopControls()
-    this.lock=true;this.pending=[item,take]
+    // Retry must retain the original return stroke, even after closing a
+    // menu or pausing the old scene to load another setup.
+    this.lock=true;this.pending=[item,take,resumeMode]
     this.s.rest(true,true);this.audio.room(false)
     this.hideMessages()
     waitFor(this.title(item))
@@ -138,11 +152,14 @@ class Game{
     const ready=n=>v=>{progress(pct+=n);return v}
     try{
       const [data,sound]=await Promise.all([read(key).then(ready(57)),read('snd-'+key).then(ready(24))])
+      if(this.contextLost)return
       installed=true
       await this.mount(item,take,data,sound)
     }catch(e){
+      if(this.contextLost)return
       failure(e,installed?null:()=>{
         this.pending=null;this.lock=false;this.lastFrame=performance.now();showGame()
+        this.resumeStroke(resumeMode)
         this.status(true)
       })
     }
@@ -162,6 +179,7 @@ class Game{
     $('recenter').hidden=true
     progress(100)
     await nextFrame()
+    if(this.contextLost)return
     this.pending=null
     this.lastFrame=performance.now()
     this.lock=false
@@ -250,7 +268,9 @@ class Game{
   }
   resumeStroke(mode){
     // Only the automatic upstroke can resume without a held input.
-    if(mode==='cycle')this.s.start(mode)
+    if(mode!=='cycle')return
+    if(document.hidden)this.backgroundMode=mode
+    else this.s.start(mode)
   }
   updateMix(){
     const {volume,muted,drive,work}=this.prefs
@@ -320,6 +340,10 @@ class Game{
     const moving=state==='pressing'||state==='rising'
     $('tap').toggleAttribute('data-running',moving)
     $('tap').setAttribute('aria-disabled',String(state==='rising'))
+    for(const id of ['image','tap']){
+      if(state==='rising'||state==='next')$(id).removeAttribute('aria-description')
+      else $(id).setAttribute('aria-description',this.say('activate'))
+    }
     label($('prompt'),this.say(state))
     $('image').setAttribute('aria-label',this.say(state)+' · '+this.say('controls'))
     icon($('tap').firstElementChild,state==='next'?'next':moving?'press':'tap')

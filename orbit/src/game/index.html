@@ -95,11 +95,11 @@
         <div id="choices"></div>
       </section>
       <section id="preferences" hidden>
-        <div class="setting"><span data-t="speed"></span>
-          <div class="segments" data-group="speed"><button data-value="0.125">⅛×</button><button data-value="0.25">¼×</button><button data-value="0.5">½×</button><button data-value="1">1×</button></div>
+        <div class="setting"><span id="speedLabel" data-t="speed"></span>
+          <div class="segments" role="group" aria-labelledby="speedLabel" data-group="speed"><button data-value="0.125">⅛×</button><button data-value="0.25">¼×</button><button data-value="0.5">½×</button><button data-value="1">1×</button></div>
         </div>
-        <div class="setting"><span data-t="camera"></span>
-          <div class="segments" data-group="motion"><button data-value="2" data-t="follow"></button><button data-value="1" data-t="locked"></button><button data-value="0" data-t="still"></button></div>
+        <div class="setting"><span id="cameraLabel" data-t="camera"></span>
+          <div class="segments" role="group" aria-labelledby="cameraLabel" data-group="motion"><button data-value="2" data-t="follow"></button><button data-value="1" data-t="locked"></button><button data-value="0" data-t="still"></button></div>
         </div>
         <label class="setting"><span data-t="loudness"></span><input id="volume" type="range" min="0" max="100" step="1"></label>
         <label class="setting"><span data-t="material"></span><input id="work" type="range" min="0" max="100" step="1"></label>

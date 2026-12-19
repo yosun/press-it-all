@@ -4,12 +4,12 @@ import {Lens} from './lens.js';
 import {Machine} from './machine.js';
 
 export class Stage{
-  static async create(canvas){
+  static async create(canvas,files){
     const r=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false,stencil:false});
     r.shadowMap.enabled=true;
     r.shadowMap.type=T.PCFShadowMap;
     r.info.autoReset=false;
-    const maps=await resources();
+    const maps=await resources(files);
     return new Stage(r,maps);
   }
   constructor(renderer,maps) {

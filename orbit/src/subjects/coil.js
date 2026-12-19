@@ -18,7 +18,7 @@ function stencil(){
     }
   },false,false)
 }
-function surface(stage,d,probe,reflect){
+function surface(stage,d,environment,reflect){
   const {meta:m,gaugeLength}=d,cone=m.cone
   const logo=stencil()
   const first=3+( -.248-m.polar )/TAU
@@ -27,7 +27,7 @@ function surface(stage,d,probe,reflect){
   const mat=finish(stage,'wound-'+(cone?'spring':'powder'),{
     color:0xfafafa,metal:cone?.894:.118,rough:cone?.316:.35,
     options:{clearcoat:cone?.129:.54,clearcoatRoughness:cone?.246:.15,
-      envMap:probe.texture,envMapIntensity:cone?1.031:.94},
+      envMap:environment,envMapIntensity:cone?1.031:.94},
     uniforms:{...reflect.uniforms,marking:{value:logo},platen:cap,where:{value:new T.Vector3(
       at(first),at(first-1.048),at(first+2.114))}},
     attributes:'attribute vec3 grain;attribute vec3 lapped;',
@@ -127,7 +127,13 @@ export function makeCoil(stage,data){
   ram(stage,m.die,0,cone?13.82:16.84,stage.rig.head,cone?86:29)
   const probe=shopProbe(stage,[0,m.height*.471,0],512)
   const reflect=wireRay(data.gaugeLength.length,m.wire,probe)
-  const shader=surface(stage,data,probe,reflect)
+  // The ray shader samples the original cube. Own the prefiltered map
+  // separately so leaving a spring releases both GPU render targets.
+  const filter=new T.PMREMGenerator(stage.r)
+  let environment
+  try{environment=filter.fromCubemap(probe.texture)}
+  finally{filter.dispose()}
+  const shader=surface(stage,data,environment.texture,reflect)
   const seat=group(stage.rig.piece)
   const update=windingMesh(seat,data,shader.mat,reflect)
   const end=cone?{w:203,y:14.4,p:.427,yaw:.233}:{w:198,y:37.83,p:.147,yaw:-.538}
@@ -148,5 +154,5 @@ export function makeCoil(stage,data){
       shader.cap.value=stage.rig.head.visible?s.nativeGap:1.e4
       reflect.set(shader.cap.value,m.die)
     },
-    dispose(){reflect.dispose();shader.dispose();probe.dispose()}}
+    dispose(){reflect.dispose();shader.dispose();environment.dispose();probe.dispose()}}
 }

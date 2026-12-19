@@ -148,7 +148,7 @@ export class Menu{
   sound(){
     const {game}=this,{prefs}=game
     const mute=prefs.muted||!prefs.volume
-    tip($('sound'),game.say(mute?'unmute':'mute'))
+    $('sound').title=game.say(mute?'unmute':'mute')
     $('sound').setAttribute('aria-pressed',String(mute))
     icon($('sound').firstElementChild,mute?'mute':'sound')
     for(const id of ranges){
@@ -175,7 +175,6 @@ export class Menu{
     document.querySelector('nav').setAttribute('aria-label',g.say('menu'))
     label($('bootNote'),g.pending&&g.lock?g.title(g.pending[0]):g.say('caption'))
     label($('retry'),g.say('retry'))
-    label($('keep'),g.say('keep'))
     this.full()
     this.sound()
     if(this.page==='collection'||this.page==='variants')this.show(this.page)
@@ -194,7 +193,8 @@ export class Menu{
     $('setups').replaceChildren(...scene.takes.map(v=>quickSetup(g,scene,v)))
   }
   show(page){
-    if(this.page==='quiz')this.quiz.leave()
+    const previous=this.page
+    if(previous==='quiz')this.quiz.leave()
     this.page=page
     const {game,sheet}=this
     sheet.dataset.page=page
@@ -214,7 +214,9 @@ export class Menu{
     const scroll=sheet.querySelector('.scroll')
     scroll.scrollTop=0
     if(page==='quiz'){this.quiz.start();return}
-    const active=sheet.querySelector('section:not([hidden]) [aria-current=true]')
+    const active=previous==='guide'&&page==='preferences'?$('help'):
+      previous==='quiz'&&page==='collection'?$('ear'):
+      sheet.querySelector('section:not([hidden]) [aria-current=true]')
     const focus=active||$(page==='guide'?'back':'dismiss')
     focus.focus({preventScroll:true})
     if(active){

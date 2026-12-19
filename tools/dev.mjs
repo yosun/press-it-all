@@ -22,14 +22,17 @@ export async function serve({dist=false,port=0} = {}) {
     const name = req.url.split('?')[0].slice(1) || 'index.html'
     try {
       let path = join(root,name)
-      if (name.startsWith('data/') && chunks.has(name.slice(5))) {
+      const chunk = name.startsWith('data/') && chunks.has(name.slice(5))
+      if (chunk) {
         if (!dist) path = await getAsset(name.slice(5))
       } else if (!files.has(name) && !/^cards\/[a-z]+-\d+\.webp$/.test(name)) {
         return res.writeHead(404).end()
       }
       const info = await stat(path)
+      // Only the dev loader verifies the content hash before serving a chunk.
+      const caching = chunk && !dist ? 'private, max-age=31536000, immutable' : 'no-store'
       res.writeHead(200,{'Content-Type':types[extname(name)] || 'text/plain; charset=utf-8',
-        'Content-Length':info.size,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+        'Content-Length':info.size,'Cache-Control':caching,'X-Content-Type-Options':'nosniff'})
       if (req.method === 'HEAD') return res.end()
       const stream = createReadStream(path)
       res.on('close',() => stream.destroy())

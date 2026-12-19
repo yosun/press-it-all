@@ -46,18 +46,24 @@ export function boot(){
 export function prepare(raw,rate){
   const src='('+boot.toString()+')()'
   const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}))
-  const worker=new Worker(url)
-  let finish
+  let worker,finish
   const ready=new Promise(resolve=>{finish=resolve})
   function end(data,err){
+    if(!finish)return
     URL.revokeObjectURL(url)
-    worker.terminate()
+    worker?.terminate()
     if(err)console.warn('Slow motion audio',err)
-    finish(data)
+    finish(data);finish=null
   }
-  worker.onmessage=e=>end(e.data.buffers,e.data.error)
-  worker.onerror=e=>{e.preventDefault();end(null,e.message)}
-  const {piece,machine}=raw
-  worker.postMessage({program,piece,machine,rate})
+  try{
+    worker=new Worker(url)
+    worker.onmessage=e=>end(e.data.buffers,e.data.error)
+    worker.onerror=e=>{e.preventDefault();end(null,e.message)}
+    worker.onmessageerror=()=>end(null,'Could not read worker response')
+    const {piece,machine}=raw
+    worker.postMessage({program,piece,machine,rate})
+  }catch(e){
+    end(null,e.message)
+  }
   return {rate,ready,cancel:()=>end(null)}
 }

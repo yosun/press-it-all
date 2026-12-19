@@ -10,15 +10,19 @@ Hold the press until the first crease appears in the soda can, release, then dra
 | --- | --- | --- |
 | Lower the press | Hold the scene or press button | Hold Space or Enter |
 | Pause and continue | Release, then hold again | Release and hold again |
-| Orbit | Drag | |
-| Zoom | Scroll or pinch | |
-| Pan | Right-drag or drag with two fingers | |
+| Orbit | Drag | W, A, S, D |
+| Zoom | Scroll or pinch | + or − |
+| Pan | Right-drag or drag with two fingers | Shift + W, A, S, D |
 | Change object | Open the collection | G |
 | Change setup | Select the object name | V |
 | Recenter or view from above | Use the camera controls | R or T |
 | Mute, hide controls or go fullscreen | Use the toolbar and settings | M, I or F |
 
-The collection also includes a sound quiz. The game selects English, Spanish or Japanese from your browser language and defaults to English. The open-source build stores preferences and progress in local storage and includes no gameplay analytics.
+With switch controls or a screen reader, activate the scene or press button once to start and again to pause. When the die lifts, activate it once more to advance. Escape returns from the sound quiz to the collection or from Help to Settings.
+
+The game selects English, Spanish or Japanese from your browser language and defaults to English. The open-source build stores preferences and progress in local storage and includes no gameplay analytics.
+
+If a setup fails to download, choose **Retry** or **Back to game**. If the first setup is unavailable, **Play with the soda can** opens the included setup. Both options keep earned stars.
 
 ## Play the downloaded game
 
@@ -41,7 +45,7 @@ npm ci
 npm run dev
 ```
 
-The first can, workshop, sound and selection cards are included. The [local server](../tools/dev.mjs) fetches missing data from the public game as needed. Each chunk is checked for size and SHA-256 before caching in `.cache/data/`. Restart after changing the source.
+The first can, workshop, sound and selection cards are included. The [local server](../tools/dev.mjs) fetches missing data from the public game as needed. It verifies the size and SHA-256 digest of each chunk and replaces damaged files in `.cache/data/` after a successful download. It leaves bundled files and offline mirrors untouched. Restart after changing the source.
 
 To build the complete site, run
 
@@ -50,6 +54,6 @@ npm run build
 npm run serve
 ```
 
-The output in `dist/` works on a static host without a backend. Serve `.bin` files as `application/octet-stream` and keep their bytes intact. The game decompresses their internal gzip layer.
+The output in `dist/` works on a static host without a backend. Serve `.bin` files as `application/octet-stream` and keep their bytes intact. The game decompresses their internal gzip layer. Use HTTPS or localhost for the browser's SHA-256 checks. Plain HTTP still checks length and gzip integrity. If you set a Content Security Policy, allow `blob:` for the studio images and the slow-motion audio worker.
 
 A full build downloads about 1 GB the first time. Run `npm run assets` to prefetch the data, or point `PRESS_ASSET_DIR` at the extracted release's `data` directory. With that variable set, missing chunks must exist locally. For example, on macOS or Linux use `PRESS_ASSET_DIR=/path/to/data npm run build`.

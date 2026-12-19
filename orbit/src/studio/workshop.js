@@ -55,8 +55,8 @@ function lighting(workshop){
   u.edgeShade.value=.25;u.light.value=.89;u.occlusion.value=1.14
 }
 export class Workshop{
-  static async create(canvas){
-    const stage=await Stage.create(canvas)
+  static async create(canvas,files){
+    const stage=await Stage.create(canvas,files)
     return new Workshop(stage)
   }
   constructor(stage){
@@ -96,8 +96,9 @@ export class Workshop{
     this.subject=make(this.stage,take)
     this.shadow=coatShadows(this.stage,this.subject)
     this.closure=closing(this.stage,take,this.subject)
+    // Stroke.paint supplies the first frame with the new material and
+    // fragment clocks. Avoid drawing the entire scene twice on every swap.
     this.time=0
-    this.render(0)
   }
   dispose(){
     this.closure?.dispose()

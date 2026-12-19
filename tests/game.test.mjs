@@ -5,6 +5,7 @@ import {gunzipSync} from 'node:zlib'
 import {specimens} from '../orbit/src/catalog.js'
 import {translation, browserLanguage} from '../orbit/src/game/text.js'
 import {companions, sample} from '../orbit/src/source.js'
+import {studioFiles} from '../orbit/src/codecs.js'
 import db from '../assets/manifest.json' with {type:'json'}
 import {chunks, verify, getAsset} from '../tools/assets.mjs'
 import {losslessPacket} from '../tools/encode.mjs'
@@ -49,8 +50,13 @@ test('bundled starter works offline and all four codecs round-trip', async () =>
     const raw = await readRaw(key)
     const repacked = losslessPacket(raw,db.codecs[key])
     assert.ok(gunzipSync(repacked).equals(gunzipSync(part)),key)
-    if (key==='studio') assert.ok(JSON.parse(raw).shop)
-    else assert.ok(Object.keys(header(raw).tables).length)
+    if (key==='studio') {
+      const files=studioFiles(gunzipSync(part).buffer)
+      const original=JSON.parse(raw)
+      assert.deepEqual(Object.keys(files),Object.keys(original))
+      for(const [key,bytes] of Object.entries(files))
+        assert.ok(Buffer.from(original[key],'base64').equals(bytes),key)
+    } else assert.ok(Object.keys(header(raw).tables).length)
   }
 })
 

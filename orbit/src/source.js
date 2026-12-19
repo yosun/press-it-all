@@ -1,8 +1,7 @@
 import library from '../../assets/manifest.json' with {type:'json'}
-import {decodePacket} from './codecs.js'
+import {decodePacket,studioFiles,tableInfo,typed} from './codecs.js'
 
 const {manifest,codecs}=library
-const typed={i2:Int16Array,u2:Uint16Array,i4:Int32Array,u4:Uint32Array,u1:Uint8Array,f4:Float32Array}
 const loading=new Map()
 let meter
 export function observeLoading(key,initial,onChange){
@@ -38,9 +37,16 @@ async function remoteChunk([file,size],signal,heartbeat){
     if(subscriber===meter)subscriber?.(file,value.length)
   }
   if(index!==size)throw Error('Incomplete '+file)
-  return bytes.buffer
+  // Web Crypto is available over HTTPS and on localhost. Plain HTTP hosts
+  // still get the size checks above and the gzip checksum below.
+  if(globalThis.crypto?.subtle){
+    const digest=await crypto.subtle.digest('SHA-256',bytes)
+    const hex=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
+    if(hex!==library.files['data/'+file].sha256)throw Error('Checksum mismatch for '+file)
+  }
+  return bytes
 }
-export async function readArchive(name){
+async function readPacket(name){
   if(!/^[a-z0-9-]+$/.test(name))throw new Error('Invalid scene name')
   const pages=manifest[name]
   if(!Array.isArray(pages)||!pages.length)throw Error('Unknown data '+name)
@@ -56,11 +62,24 @@ export async function readArchive(name){
   heartbeat()
   try{
     const pieces=await Promise.all(pages.map(spec=>remoteChunk(spec,task.signal,heartbeat)))
-    const stream=new Blob(pieces).stream().pipeThrough(new DecompressionStream('gzip'))
-    const buffer=await new Response(stream).arrayBuffer()
-    return codecs[name]?decodePacket(buffer,codecs[name]):buffer
+    // Stream the verified chunks in order without copying the whole archive
+    // into a Blob. Large setups can have several archives in flight at once.
+    const stream=new ReadableStream({
+      start(controller){
+        for(const bytes of pieces)controller.enqueue(bytes)
+        controller.close()
+      }
+    }).pipeThrough(new DecompressionStream('gzip'))
+    return await new Response(stream).arrayBuffer()
   }catch(e){task.abort();throw e}
   finally{clearTimeout(timer)}
+}
+export async function readStudio(){
+  return studioFiles(await readPacket('studio'))
+}
+export async function readArchive(name){
+  const buffer=await readPacket(name)
+  return codecs[name]?decodePacket(buffer,codecs[name]):buffer
 }
 export async function read(name){
   if(loading.has(name))return loading.get(name)
@@ -79,9 +98,7 @@ export function companions(name){
 async function unpack(name){
   const extras=Object.entries(companions(name))
   const [buffer,...parts]=await Promise.all([readArchive(name),...extras.map(([,id])=>read(id))])
-  const length=new DataView(buffer).getUint32(0,true)
-  const {meta,tables}=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4,length)))
-  const start=(length+7)&~3
+  const {meta,tables,base:start}=tableInfo(buffer)
   const take={meta,tables,key:name}
   for(const [k,t] of Object.entries(tables)){
     const array=new typed[t.dtype](buffer,t.offset+start,t.length)
