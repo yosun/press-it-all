@@ -1,6 +1,6 @@
 # Press It All audit
 
-The review started from [main at 0222730](https://github.com/saturndec/press-it-all/commit/0222730d7a5d45782456402f1bf8065ee546bfa5). It covered the browser player, asset pipeline, local server, build and release tools, rendering, audio, input, and the documented coin authoring workflow. All 41 setups were exercised. The shipped scenes, audio, textures and WebAssembly binaries are unchanged.
+The audit compared [upstream commit `0222730`](https://github.com/saturndec/press-it-all/commit/0222730d7a5d45782456402f1bf8065ee546bfa5) with [fix commit `850200d`](https://github.com/yosun/press-it-all/commit/850200df5daa5893677244aa7e06f816e6b4f5bd), published to `main` in [`yosun/press-it-all`](https://github.com/yosun/press-it-all). The review covered the player, asset pipeline, build and release tools, and the coin authoring workflow. The fork uses the original scene, audio, texture and WebAssembly data.
 
 ## Findings and fixes
 
@@ -22,11 +22,13 @@ The [verification guide](../ENGINE.md#check-a-change) lists the commands. Tests 
 | Area | Result |
 | --- | --- |
 | Dependency and test baseline | The six original Node tests passed. The expanded suite passed 20 Node tests, four Python archive tests and one release test. `npm audit` reported zero known vulnerabilities in the locked dependency tree at review time. |
-| Distribution | The offline build verified 177 chunks across 154 archives. All 41 clocks passed timing, pause, stop and return checks. The ZIP contained 227 files and passed checksum and ZIP integrity checks. |
+| Distribution | The offline build verified 177 chunks across 154 archives. All 41 setups passed timing, pause, stop and return checks. The local 227-file ZIP passed checksum and ZIP integrity checks. A fresh checkout with the patch passed the starter tests and Chromium smoke test with an empty asset mirror. |
 | Rendering and controls | Chromium loaded every production setup. The development pass checked six poses for each setup, including finite force, camera and travel values and WebGL error state. Input checks covered mouse, emulated touch, keyboard, error recovery, quiz focus, English, Spanish, Japanese and language fallback. |
 | Audio | FFmpeg decoded all 123 slow-motion FLAC tracks. Sample counts and five-channel calibration values matched. The starter used its authored sound at all three slow speeds in Chromium. |
 | Native and offline tools | All nine modules rebuilt byte for byte with Zig 0.14.1. Clang checked the native sources and built the copper Node add-on. Both coin configurations and their sound banks were regenerated. The before-and-after motion and audio payloads matched. One bank's floating-point summary values differed by less than 10⁻¹², with identical decoded samples. |
-| Automation | Both GitHub workflows passed actionlint locally. The new pull request checks use the bundled starter and coin bake. The release workflow also checks the full archive set before packaging. |
+| Automation | Both GitHub workflows passed actionlint locally. The [first CI run on the fork](https://github.com/yosun/press-it-all/actions/runs/50547993504) passed the Node and Python tests and baked both coin configurations. The tag-triggered [release workflow](../.github/workflows/release.yml) checks the full archive set before packaging. |
+
+To reproduce the review, check out fix commit `850200d` and follow the [verification commands](../ENGINE.md#check-a-change). Use the [coin walkthrough](authoring.md) to regenerate the example stroke and sound data. The [packaging guide](../orbit/PLAYER.md#build-and-package-the-complete-game) builds the offline game from the fork with the verified scene data.
 
 ## Remaining limits
 

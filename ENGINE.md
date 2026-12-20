@@ -1,6 +1,6 @@
 # Press Lab engine
 
-[Play](https://pressitall.pages.dev/) · [Local setup](orbit/PLAYER.md) · [Rebuild the coin simulation](docs/authoring.md)
+[Run this fork](README.md#run-this-fork) · [Player and hosting guide](orbit/PLAYER.md) · [Rebuild the coin simulation](docs/authoring.md)
 
 A setup records a primary path through a stroke. The player can stop the press at a crease, change viewpoint and resume from the same position. The camera is independent of the deformation data. Repeating the same setup follows the same main failure pattern.
 
@@ -47,11 +47,11 @@ For the full catalog, build once using the [asset cache or a local mirror](orbit
 
 ```sh
 npm run build
-npm run check:archives
+npm run check:archives -- --audio
 npm run smoke -- --all
 npm run smoke -- --frames
 ```
 
-The archive check reads `dist/data/` through the player loader and exercises all 41 strokes, their companions and audio. Add `-- --audio` to `npm run check:archives` to decode all 123 slow-motion tracks with FFmpeg and compare their channel calibration samples. The `--all` browser pass loads every setup from the production build. The separate `--frames` pass uses development hooks to inspect six poses per setup and check GPU texture counts across spring changes.
+The archive check reads `dist/data/` through the player loader and exercises all 41 strokes and their companion data. The `--audio` option requires FFmpeg on your path and decodes all 123 slow-motion tracks to compare their channel calibration samples. Omit that option for the archive checks without audio decoding. The `--all` browser pass loads every setup from the production build. The separate `--frames` pass uses development hooks to inspect six poses per setup and check GPU texture counts across spring changes. If you built with `PRESS_ASSET_DIR`, set the same variable for the `--frames` run to reuse the mirror.
 
-For authoring changes, run `python -O tests/authoring.py` in the [coin environment](docs/authoring.md#1-bake-the-two-strokes). To package a build, start with a fresh `dist/`, run `npm run build`, then `python3 tools/release.py`. The packager rejects extra files, missing files and data with a wrong digest before replacing the previous ZIP.
+For authoring changes, run `python -O tests/authoring.py` in the [coin environment](docs/authoring.md#1-bake-the-two-strokes). The [GitHub Actions check](.github/workflows/checks.yml) also bakes both coin configurations. Use the [packaging guide](orbit/PLAYER.md#build-and-package-the-complete-game) to create and verify an offline ZIP.

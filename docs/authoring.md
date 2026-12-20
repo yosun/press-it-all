@@ -42,7 +42,7 @@ node tools/packet.mjs extract can-52
 
 Extraction writes `.cache/extracted/can-52.raw`. The [manifest](../assets/manifest.json) lists chunk order, sizes, hashes and any reversible transform. After concatenating chunks, the loader decompresses gzip and reverses the optional [codec](../orbit/src/codecs.js). These steps preserve the shipped arrays. The solver itself can quantize coordinates when baking a scene.
 
-Each scene packet starts with a little-endian 32-bit JSON byte length, then UTF-8 metadata and a table directory. Data begins at the next four-byte boundary. Table offsets are relative to that boundary. For a delta-coded table, add the previous row at the recorded stride before applying any scale. Clock rows hold seconds, die gap in millimetres, force in newtons and work in joules. The studio packet instead decodes to JSON holding the environment and texture maps.
+Each scene packet starts with a little-endian 32-bit JSON byte length, then UTF-8 metadata and a table directory. Data begins at the next four-byte boundary. Table offsets are relative to that boundary. For a delta-coded table, add the previous row at the recorded stride before applying any scale. Clock rows hold seconds, die gap in millimetres, force in newtons and work in joules. The player decodes the studio packet directly into binary environment and texture maps. The extraction tool still writes the maps as base64 strings in JSON for round trips through the authoring tools.
 
 ## Native code and other materials
 

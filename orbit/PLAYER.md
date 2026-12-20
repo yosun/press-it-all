@@ -1,6 +1,6 @@
 # Playing and hosting Press It All
 
-[Play online](https://pressitall.pages.dev/) · [Download the offline build](https://github.com/saturndec/press-it-all/releases/latest) · [Engine guide](../ENGINE.md)
+[Run this fork](../README.md#run-this-fork) · [Upstream demo](https://pressitall.pages.dev/) · [Upstream downloads](https://github.com/saturndec/press-it-all/releases/latest) · [Engine guide](../ENGINE.md)
 
 Hold the press until the first crease appears in the soda can, release, then drag to inspect both sides. Try the same setup at ⅛ speed in Settings. At the material limit the press automatically lifts. Tap again to move to the next setup.
 
@@ -26,7 +26,7 @@ If a setup fails to download, choose **Retry** or **Back to game**. If the first
 
 ## Play the downloaded game
 
-Use a recent browser with WebGL 2, WebAssembly SIMD, Web Audio and gzip `DecompressionStream`. Extract `press-it-all-web.zip`. Open a terminal in the folder containing `index.html` and run
+Use a recent browser with WebGL 2, WebAssembly SIMD, Web Audio and gzip `DecompressionStream`. Extract the `press-it-all-web.zip` you [built from this fork](#build-and-package-the-complete-game) or downloaded from the upstream release. Open a terminal in the folder containing `index.html` and run
 
 ```sh
 python3 -m http.server 4173 --bind 127.0.0.1
@@ -39,21 +39,34 @@ Visit [127.0.0.1:4173](http://127.0.0.1:4173/). On Windows, `py -3` can replace 
 With Node.js 22 or later and npm installed, run
 
 ```sh
-git clone https://github.com/saturndec/press-it-all.git
+git clone https://github.com/yosun/press-it-all.git
 cd press-it-all
 npm ci
 npm run dev
 ```
 
-The first can, workshop, sound and selection cards are included. The [local server](../tools/dev.mjs) fetches missing data from the public game as needed. It verifies the size and SHA-256 digest of each chunk and replaces damaged files in `.cache/data/` after a successful download. It leaves bundled files and offline mirrors untouched. Restart after changing the source.
+Open [localhost:4173](http://127.0.0.1:4173/). The first can, workshop, sound and selection cards are included. The [local server](../tools/dev.mjs) fetches missing data from the upstream game's asset host as needed. It verifies the size and SHA-256 digest of each chunk and replaces damaged files in `.cache/data/` after a successful download. It leaves bundled files and offline mirrors untouched. Restart after changing the source.
 
-To build the complete site, run
+### Build and package the complete game
+
+From the repository root after `npm ci`, build the game and verify its archives.
 
 ```sh
 npm run build
-npm run serve
+npm run check:archives
 ```
 
-The output in `dist/` works on a static host without a backend. Serve `.bin` files as `application/octet-stream` and keep their bytes intact. The game decompresses their internal gzip layer. Use HTTPS or localhost for the browser's SHA-256 checks. Plain HTTP still checks length and gzip integrity. If you set a Content Security Policy, allow `blob:` for the studio images and the slow-motion audio worker.
+The first full build downloads about 1 GB. To use the data from an extracted upstream release, point `PRESS_ASSET_DIR` at its `data/` directory. For example, on macOS or Linux use `PRESS_ASSET_DIR=/path/to/data npm run build`. With that variable set, the build verifies bundled files and the mirror and reports missing chunks without downloading them. You can also use `npm run assets` to prefetch data into the default cache.
 
-A full build downloads about 1 GB the first time. Run `npm run assets` to prefetch the data, or point `PRESS_ASSET_DIR` at the extracted release's `data` directory. With that variable set, missing chunks must exist locally. For example, on macOS or Linux use `PRESS_ASSET_DIR=/path/to/data npm run build`.
+Preview the full build with `npm run serve` at [localhost:4173](http://127.0.0.1:4173/). To make a downloadable package, build into a fresh `dist/` directory before running the packaging and checksum commands.
+
+```sh
+python3 tools/release.py
+shasum -a 256 -c SHA256SUMS
+```
+
+On Linux, `sha256sum -c SHA256SUMS` also checks the resulting `press-it-all-web.zip`. The ZIP contains the complete game, including all assets, for [local play](#play-the-downloaded-game).
+
+### Host the static build
+
+Publish the contents of `dist/` to a static host. Serve `.bin` files as `application/octet-stream` and keep their bytes intact. The game decompresses their internal gzip layer. Use HTTPS or localhost for the browser's SHA-256 checks. Plain HTTP still checks length and gzip integrity. If you set a Content Security Policy, allow `blob:` for the studio images and the slow-motion audio worker.
