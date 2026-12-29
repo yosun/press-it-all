@@ -7,6 +7,7 @@ import {read,readStudio,observeLoading,stopLoading} from '../source.js'
 import {clamp} from '../../../src/core.js'
 import {icon} from './icons.js'
 import {controls} from './input.js'
+import {connectPlayer} from './embed.js'
 import {Menu,$,keyOf,keys,label,readPrefs,savePrefs} from './menu.js'
 
 const nextFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
@@ -16,6 +17,7 @@ let completed=0
 function progress(pct){
   if(pct<=completed)return
   completed=pct
+  game.embed?.loading(pct)
   $('track').firstElementChild.style.width=pct+'%'}
 function showGame(){
   const recovering=$('trouble').contains(document.activeElement)
@@ -26,6 +28,7 @@ function showGame(){
   $('boot').setAttribute('aria-hidden','true')
   body.dataset.state='play'
   delete body.dataset.failed
+  game.embed?.ready()
 }
 function waitFor(item){
   const boot=$('boot')
@@ -43,6 +46,7 @@ function failure(error,restore=null){
   stopLoading()
   console.error(error)
   const gl=/WebGL|graphics context/i.test(error.message)
+  game.embed?.error(gl?'graphics-unavailable':'load-failed')
   const fileMismatch=location.protocol==='file:'
   body.dataset.failed=error.message
   body.dataset.state='loading'
@@ -73,7 +77,8 @@ function failure(error,restore=null){
 
 class Game{
   constructor(){
-    this.prefs=readPrefs()
+    this.embed=connectPlayer(this,query.get('parentOrigin'))
+    this.prefs=readPrefs(!this.embed)
     this.audio=new Desk()
     this.lock=true
     this.clean=false
@@ -81,14 +86,25 @@ class Game{
     this.frame=this.tick.bind(this)
     this.updateMix()
   }
+  persist(){
+    // A controller on another origin must not read or change saved progress.
+    if(!this.embed)savePrefs(this.prefs)
+  }
   async init(){
     const canvas=$('image')
     waitFor()
     const [remembered,seed]=this.prefs.current.split('-')
-    const item=catalog.get(query.get('item'))||catalog.get(remembered)
-    const take=item.takes.find(t=>t[0]===Number(query.get('take')??(query.has('item')?0:seed)))||item.takes[0]
+    const requested=catalog.get(query.get('item'))
+    const item=requested||catalog.get(remembered)
+    const selected=item.takes.find(t=>t[0]===Number(query.get('take')??(query.has('item')?0:seed)))
+    if(this.embed&&((query.has('item')&&!requested)||(query.has('take')&&!selected))){
+      this.initialKey='invalid'
+      throw Error('Unknown setup')
+    }
+    const take=selected||item.takes[0]
     const key=keyOf(item,take)
     this.initialKey=key
+    this.embed?.begin(item,take)
     observeLoading(key,true,f=>progress(5+82*f))
     let pct=8
     const ready=n=>v=>{progress(pct+=n);return v}
@@ -145,6 +161,7 @@ class Game{
     this.lock=true;this.pending=[item,take,resumeMode]
     this.s.rest(true,true);this.audio.room(false)
     this.hideMessages()
+    this.embed?.begin(item,take)
     waitFor(this.title(item))
     const key=keyOf(item,take)
     observeLoading(key,false,f=>progress(5+84*f))
@@ -173,7 +190,7 @@ class Game{
     this.s.speed=this.prefs.speed;this.s.load(data)
     this.s.paint()
     this.audio.prepareRate(this.s.speed)
-    this.prefs.current=data.key;savePrefs(this.prefs)
+    this.prefs.current=data.key;this.persist()
     this.menu.refresh()
     this.status(true)
     $('recenter').hidden=true
@@ -286,7 +303,7 @@ class Game{
       this.updateMix()
     }
     this.s.dirty=true
-    savePrefs(this.prefs)
+    this.persist()
   }
   mute(){
     this.wake()
@@ -295,7 +312,7 @@ class Game{
     else p.muted=!p.muted
     this.updateMix()
     this.menu.sound()
-    savePrefs(p)
+    this.persist()
   }
   announce(text){label($('announce'),text)}
   hideMessages(){
@@ -312,7 +329,7 @@ class Game{
     const wins=this.prefs.wins
     if(wins.includes(this.s.data.key))return
     wins.push(this.s.data.key)
-    savePrefs(this.prefs)
+    this.persist()
     this.menu.refresh()
     if(this.clean)return
     const text=wins.length===keys.length?this.say('perfect'):this.say('earned')+' · '+this.setup(this.scene,this.take)
@@ -331,6 +348,7 @@ class Game{
       $('meter').firstElementChild.style.transform='scaleX('+clamp(f/limit)+')'
     }
     const state=this.readyForNext?'next':s.mode==='hold'?'pressing':s.cursor>=s.bottom?'rising':s.cursor>0?'resumePress':'press'
+    this.embed?.update(state)
     const next=state+'-'+loaded
     if(!force&&this.previous===next)return
     this.previous=next

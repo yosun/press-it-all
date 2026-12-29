@@ -1,6 +1,6 @@
 # Playing and hosting Press It All
 
-[Run this fork](../README.md#run-this-fork) · [Upstream demo](https://pressitall.pages.dev/) · [Upstream downloads](https://github.com/saturndec/press-it-all/releases/latest) · [Engine guide](../ENGINE.md)
+[Play the fork](https://yosun.github.io/press-it-all/) · [Fork downloads](https://github.com/yosun/press-it-all/releases/latest) · [Engine kit](../docs/engine-kit.md) · [Engine guide](../ENGINE.md)
 
 Hold the press until the first crease appears in the soda can, release, then drag to inspect both sides. Try the same setup at ⅛ speed in Settings. At the material limit the press automatically lifts. Tap again to move to the next setup.
 
@@ -26,7 +26,7 @@ If a setup fails to download, choose **Retry** or **Back to game**. If the first
 
 ## Play the downloaded game
 
-Use a recent browser with WebGL 2, WebAssembly SIMD, Web Audio and gzip `DecompressionStream`. Extract the `press-it-all-web.zip` you [built from this fork](#build-and-package-the-complete-game) or downloaded from the upstream release. Open a terminal in the folder containing `index.html` and run
+Use a recent browser with WebGL 2, WebAssembly SIMD, Web Audio and gzip `DecompressionStream`. Extract `press-it-all-web.zip` from the fork's release or [build it locally](#build-and-package-the-complete-game). Open a terminal in the folder containing `index.html` and run
 
 ```sh
 python3 -m http.server 4173 --bind 127.0.0.1

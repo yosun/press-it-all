@@ -23,9 +23,19 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - run: python3 tests/tools_release.py
+      - run: python3 tests/python_adapter.py
+      - name: Verify the engine kit opens and exports a timeline
+        run: |
+          python3 tools/package_engines.py
+          unzip -q press-it-all-engine-kit.zip -d .cache/engine-kit
+          cd .cache/engine-kit
+          python3 integrations/python/press_it_all.py can-52 --output check
+          cmp check/timeline.json integrations/godot/timeline.json
+          cmp check/timeline.json "integrations/unity/Samples~/Soda Can/timeline.json"
       - name: Check the archive writer and bake both coin setups
         run: |
           python3 -m venv .venv
           .venv/bin/python -m pip install --only-binary=:all: -r docs/requirements-coins.txt
           .venv/bin/python -O tests/authoring.py
+          .venv/bin/python -O tests/python_adapter.py
           .venv/bin/python orbit/tools/coins.py

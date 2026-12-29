@@ -1,14 +1,14 @@
 {
   "name": "press-it-all",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "An interactive 3D hydraulic press game with 20 objects and 41 setups.",
   "license": "MIT",
   "type": "module",
-  "homepage": "https://pressitall.pages.dev/",
+  "homepage": "https://yosun.github.io/press-it-all/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/saturndec/press-it-all.git"
+    "url": "git+https://github.com/yosun/press-it-all.git"
   },
   "engines": {
     "node": ">=22"
@@ -17,6 +17,7 @@
     "dev": "node tools/dev.mjs",
     "assets": "node tools/assets.mjs",
     "build": "node tools/build.mjs",
+    "build:hosted": "node tools/build.mjs --hosted",
     "serve": "node tools/dev.mjs --dist",
     "test": "node --test tests/*.test.mjs",
     "check:archives": "node tests/archives.mjs",

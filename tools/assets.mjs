@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url'
 import {setTimeout as sleep} from 'node:timers/promises'
 import db from '../assets/manifest.json' with {type: 'json'}
 
-const source = 'https://pressitall.pages.dev/data/'
+export const assetOrigin = 'https://pressitall.pages.dev/data/'
 const cache = '.cache/data'
 const pending = new Map()
 class InvalidAsset extends Error {}
@@ -29,7 +29,7 @@ export function verify(file, bytes) {
 }
 
 async function download(file) {
-  const response = await fetch(source + file, {signal: AbortSignal.timeout(90_000), redirect: 'error'})
+  const response = await fetch(assetOrigin + file, {signal: AbortSignal.timeout(90_000), redirect: 'error'})
   if (!response.ok || !response.body) {
     await response.body?.cancel()
     const err = Error(file + ' returned HTTP ' + response.status)

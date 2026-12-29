@@ -236,5 +236,6 @@ export function controls(game,{holdToPress=false}={}){
     keyHold=false;motion('')
   })
   window.addEventListener('blur',stop)
+  stop.active=()=>!!space||points.size>0
   return stop
 }

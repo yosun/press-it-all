@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Press It All · Embedded player</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #111316; color: #f5f7fa; font: 16px/1.45 system-ui, sans-serif }
+  main { width: min(94%, 1040px); margin: 3vh auto }
+  header, footer { display: flex; align-items: center; flex-wrap: wrap; gap: 10px }
+  header { margin-bottom: 16px }
+  h1 { margin: 0 auto 0 0; font-size: 1.5rem; letter-spacing: -.04em }
+  h1 span { color: #ffc156 }
+  #game { height: clamp(380px, 65dvh, 720px); background: #0b0c0d; border-radius: 16px; overflow: hidden }
+  button, select { padding: 10px 16px; background: #24282f; color: inherit; border: 1px solid #464a50; border-radius: 10px; font: inherit; cursor: pointer }
+  button:enabled:hover, select:enabled:hover { border-color: #ffc156 }
+  :focus-visible { outline: 3px solid #fff; outline-offset: 2px }
+  #press { background: #ffc156; color: #201609; border-color: transparent; font-weight: 700 }
+  :disabled { opacity: .55; cursor: default }
+  progress { width: 100%; accent-color: #ffc156; height: 8px; margin: 16px 0; display: block }
+  p, #status { color: #c2c9d2; font-size: .92rem }
+  #status { margin-left: auto }
+  @media (max-width: 500px) { #status { width: 100% } button { padding-inline: 12px } }
+</style>
+<main>
+  <header>
+    <h1>Press <span>It All</span></h1>
+    <select id="setup" aria-label="Load a setup" disabled>
+      <option value="can-52">Orange soda can</option>
+      <option value="can-37">Lime soda can</option>
+      <option value="coins-52">Stacked coins</option>
+      <option value="coil-52">Steel spring</option>
+      <option value="" disabled>Other setup</option>
+    </select>
+  </header>
+  <div id="game"></div>
+  <progress id="progress" aria-label="Press stroke" max="1" value="0"></progress>
+  <footer>
+    <button id="press" disabled>Start press</button>
+    <button id="release" disabled>Pause</button>
+    <button id="reset" disabled>Reset</button>
+    <span id="status" role="status">Loading player…</span>
+  </footer>
+  <p>Use the buttons below the player, or hold the scene and release to stop. Interact inside the player to enable sound. Drag to orbit and scroll to zoom.</p>
+</main>
+<script type="module">
+  import {mountPressItAll} from './press-it-all.js'
+  const el=id=>document.getElementById(id)
+  const labels={press:'Ready',pressing:'Pressing',resumePress:'Paused',rising:'Lifting',next:'Complete'}
+  const player=mountPressItAll(el('game'),{
+    src:new URL('../../',import.meta.url), item:'can', take:52,
+    onEvent({type,item,take,step,progress}){
+      if(type==='loading'||type==='error'){
+        for(const id of ['setup','press','release','reset'])el(id).disabled=true
+        el('status').textContent=type==='loading'?'Loading setup…':'Check the player for recovery options.'
+      }else if(type==='ready'){
+        const key=item+'-'+take
+        el('setup').value=[...el('setup').options].some(option=>option.value===key)?key:''
+        el('setup').disabled=el('press').disabled=el('reset').disabled=false
+        el('status').textContent='Ready'
+      }else if(type==='progress'){
+        el('status').textContent=labels[step]
+        el('press').disabled=step!=='press'&&step!=='resumePress'
+        el('release').disabled=step!=='pressing'
+      }else if(type==='rejected'){
+        el('status').textContent='Finish the current action in the player first.'
+      }
+      if(progress!=null){
+        el('progress').setAttribute('aria-label',type==='loading'?'Loading setup':'Press stroke')
+        el('progress').value=progress
+      }
+    }
+  })
+  for(const id of ['press','release','reset'])el(id).onclick=()=>player[id]()
+  el('setup').onchange=()=>{
+    const [item,take]=el('setup').value.split('-')
+    player.load(item,Number(take))
+  }
+</script>
+</html>

@@ -28,11 +28,13 @@ jobs:
       - name: Package all 41 setups
         run: |
           python3 tools/release.py
+          python3 tools/package_engines.py
+          sha256sum press-it-all-engine-kit.zip >> SHA256SUMS
           sha256sum -c SHA256SUMS
       - name: Publish game files alongside the source
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" press-it-all-web.zip SHA256SUMS \
+          gh release create "$TAG" press-it-all-web.zip press-it-all-engine-kit.zip SHA256SUMS \
             --verify-tag --title "Press It All $TAG" --notes-file docs/release.md

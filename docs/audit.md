@@ -36,3 +36,14 @@ To reproduce the review, check out fix commit `850200d` and follow the [verifica
 - A fresh complete build still depends on the public data host or a [local mirror](../orbit/PLAYER.md#develop-and-self-host). SHA-256 in the browser requires HTTPS or localhost. Plain HTTP retains size and gzip checks. A digest only verifies content against the manifest delivered with the player.
 - The ZIP and its checksum are replaced separately. A system interruption between those operations can leave a mismatched pair. Verify the checksum before publishing.
 - Only the documented coin workflow was regenerated end to end. Other research jobs have platform and intermediate-data dependencies. The checks establish playback consistency and file integrity, without validating the physical model for engineering use.
+
+## Engine kit audit
+
+| Finding | Change and verification |
+| --- | --- |
+| The player could run in an iframe but offered no interface for host controls. | The [web adapter](../integrations/web/README.md) limits messages to the configured origin and immediate frame, preserves native input ownership and isolates saved progress. Chromium tested startup, pause, resume, completion, reset, setup changes and teardown across two origins and a nested site path. |
+| Engines had to reverse the browser archive format to read a stroke. | The [Python exporter](../integrations/python/README.md) verifies the original chunks and produces a versioned timeline or decoded binary tables. All 41 timelines matched the original float32 clocks. Decoded bytes matched the JavaScript reader across 153 table archives. The studio image archive is separate. |
+| The recording had no native-engine examples. | The kit ships matching sample timelines for Unity and Godot. Unity 2022.3 verified loading, transform movement, end of playback and reset. Godot 4.5.1 verified loading all 733 sample frames, interpolation, playback and reset. The native examples use the recorded gap and expose force and work so a host can supply its own models and effects. |
+| The complete site is about 1 GB, at GitHub Pages' site size limit. | The Pages deployment bundles the starter data and loads other chunks from the upstream host over CORS. The browser checks each chunk against the manifest. The full release ZIP serves all 41 setups from its own directory. |
+
+The [engine kit guide](engine-kit.md) explains how to install the integrations, export data and verify the downloads. Run `node tests/embed-browser.mjs` to reproduce the local cross-origin checks, or pass a deployed player directory URL to test its embed example and a second setup.

@@ -2,6 +2,8 @@ import library from '../../assets/manifest.json' with {type:'json'}
 import {decodePacket,studioFiles,tableInfo,typed} from './codecs.js'
 
 const {manifest,codecs}=library
+const hostedAssets=typeof __HOSTED_ASSETS__==='undefined'?null:__HOSTED_ASSETS__
+const localAssets=new Set(hostedAssets?.local)
 const loading=new Map()
 let meter
 export function observeLoading(key,initial,onChange){
@@ -22,7 +24,8 @@ export function observeLoading(key,initial,onChange){
 export function stopLoading(){meter=null}
 async function remoteChunk([file,size],signal,heartbeat){
   const subscriber=meter
-  const response=await fetch('data/'+file,{signal})
+  const url=hostedAssets&&!localAssets.has(file)?hostedAssets.origin+file:'data/'+file
+  const response=await fetch(url,{signal,credentials:'omit'})
   if(!response.ok)throw Error('Missing '+file)
   if(!response.body)throw Error('No body for '+file)
   const bytes=new Uint8Array(size)

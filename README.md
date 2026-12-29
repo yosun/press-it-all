@@ -2,11 +2,11 @@
 
 **Press It All** is a browser-based hydraulic press simulator with **20 objects and 41 setups**. Hold to press, release to pause, orbit the scene in 360°, and slow the action to ⅛ speed with synthesized spatial audio.
 
-This fork of [saturndec/press-it-all](https://github.com/saturndec/press-it-all) contains the fixes and tests from our audit. Run it from source or build a complete offline copy using the instructions below. The public demo and prebuilt release are from the original project.
+This fork of [saturndec/press-it-all](https://github.com/saturndec/press-it-all) contains the audit fixes and an engine kit for the web, Unity and Godot. The hosted fork includes the first can and streams other setups from the original public data host. The full offline download includes all 41 setups.
 
-**[Run this fork](#run-this-fork)** · **[Audit report](docs/audit.md)** · **[Upstream demo](https://pressitall.pages.dev/)** · **[Upstream downloads](https://github.com/saturndec/press-it-all/releases/latest)**
+**[Play the fork](https://yosun.github.io/press-it-all/)** · **[Downloads](https://github.com/yosun/press-it-all/releases/latest)** · **[Engine kit](docs/engine-kit.md)** · **[Audit report](docs/audit.md)** · **[Upstream demo](https://pressitall.pages.dev/)**
 
-[![Press It All — hydraulic press and soda can](orbit/src/game/cover.jpg)](https://pressitall.pages.dev/)
+[![Press It All — hydraulic press and soda can](orbit/src/game/cover.jpg)](https://yosun.github.io/press-it-all/)
 
 
 https://github.com/user-attachments/assets/d3edbf70-22d8-4063-9ab7-de0227696082
@@ -46,6 +46,7 @@ See the [audit findings, evidence and remaining limits](docs/audit.md) or the [c
 | Goal | Guide |
 | --- | --- |
 | Play, use keyboard controls, build or host the game | [Player guide](orbit/PLAYER.md) |
+| Embed the original player or drive a native press | [Engine kit](docs/engine-kit.md) |
 | Run tests or trace how the player works | [Engine and verification guide](ENGINE.md) |
 | Regenerate both coin setups and their sound | [Coin authoring walkthrough](docs/authoring.md) |
 | Review the audit and its results | [Audit report](docs/audit.md) |

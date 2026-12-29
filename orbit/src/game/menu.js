@@ -10,10 +10,10 @@ export const keys=specimens.flatMap(item=>item.takes.map(t=>keyOf(item,t)))
 const storage='press-it-all.v1'
 const ranges=['volume','work','drive']
 function choose(value,options,fallback){return options.includes(value)?value:fallback}
-export function readPrefs(){
+export function readPrefs(persistent=true){
   let p={}
   try{
-    const saved=localStorage.getItem(storage)
+    const saved=persistent?localStorage.getItem(storage):null
     p=JSON.parse(saved)||{}
   }catch{p={}}
   const prefs={
